@@ -7,8 +7,8 @@ import org.junit.Test
 
 class LogicTest {
     @Test fun timKhongDau() {
-        assertTrue(Logic.matches("duong", "Đường Về", ""))
-        assertTrue(Logic.matches("son tung", "Lạc Trôi", "Sơn Tùng M-TP"))
+        assertTrue(Logic.plain("Đường Về").contains("duong"))
+        assertTrue(Logic.plain("Sơn Tùng M-TP").contains("son tung"))
     }
 
     @Test fun dinhDangThoiGian() {

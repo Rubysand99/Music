@@ -11,8 +11,8 @@ android {
         applicationId = "com.ruby.music"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
 
     // Khóa cố định để bản mới cài đè được lên bản cũ
@@ -25,6 +25,15 @@ android {
         }
     }
 
+    // Bỏ mã và tài nguyên thừa cho app nhẹ, ký cùng khóa để cài đè
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("debug")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

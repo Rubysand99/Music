@@ -18,11 +18,6 @@ object Logic {
             .lowercase()
             .replace('đ', 'd')
 
-    fun matches(query: String, title: String, artist: String): Boolean {
-        val q = plain(query.trim())
-        return plain(title).contains(q) || plain(artist).contains(q)
-    }
-
     fun time(ms: Int): String {
         val s = ms.coerceAtLeast(0) / 1000
         val h = s / 3600

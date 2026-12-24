@@ -6,6 +6,9 @@ import android.net.Uri
 import android.provider.MediaStore
 
 data class Song(val id: Long, val title: String, val artist: String, val duration: Int) {
+    /** Chuỗi không dấu dùng để tìm kiếm, chỉ tính một lần. */
+    val key: String by lazy { Logic.plain("$title\n$artist") }
+
     val uri: Uri get() = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
 
     companion object {

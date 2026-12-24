@@ -36,6 +36,7 @@ class MainActivity : Activity() {
     private var all: List<Song> = emptyList()
     private val shown = mutableListOf<Song>()
     private var dragging = false
+    private var visible = false
 
     private lateinit var search: EditText
     private lateinit var message: TextView
@@ -63,6 +64,7 @@ class MainActivity : Activity() {
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
             service = (binder as PlayerService.LocalBinder).service.also { it.onChange = ::render }
+            service?.restore(all)
             render()
         }
 
@@ -84,11 +86,13 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        visible = true
         reload()
-        handler.post(tick)
+        render()
     }
 
     override fun onPause() {
+        visible = false
         handler.removeCallbacks(tick)
         super.onPause()
     }
@@ -116,14 +120,15 @@ class MainActivity : Activity() {
             runOnUiThread {
                 all = songs
                 filter()
+                service?.restore(songs)
             }
         }
     }
 
     private fun filter() {
-        val query = search.text.toString()
+        val query = Logic.plain(search.text.toString().trim())
         shown.clear()
-        shown += all.filter { Logic.matches(query, it.title, it.artist) }
+        shown += all.filter { it.key.contains(query) }
         adapter.notifyDataSetChanged()
         message.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
         message.text = if (all.isEmpty()) "Không tìm thấy file nhạc nào trong máy." else "Không có bài phù hợp."
@@ -141,6 +146,9 @@ class MainActivity : Activity() {
         repeatButton.text = if (s.repeat == Logic.REPEAT_ONE) "🔂" else "🔁"
         adapter.notifyDataSetChanged()
         progress()
+        // Chỉ cập nhật thanh tua khi đang phát và đang mở app, đỡ tốn pin
+        handler.removeCallbacks(tick)
+        if (visible && s.isPlaying) handler.postDelayed(tick, 500)
     }
 
     private fun progress() {

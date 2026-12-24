@@ -44,13 +44,17 @@ class PlayerService : Service() {
     private var wantPlay = false
     private var resumeOnFocus = false
     private var errors = 0
+    /** Chỉ hiện thông báo sau khi người dùng đã bấm phát. */
+    private var active = false
+    private var startAt = 0
+    private val prefs by lazy { getSharedPreferences("state", Context.MODE_PRIVATE) }
 
     /** Màn hình đăng ký để cập nhật giao diện. */
     var onChange: (() -> Unit)? = null
 
     val current: Song? get() = order.getOrNull(pos)?.let { songs.getOrNull(it) }
     val isPlaying: Boolean get() = wantPlay
-    val position: Int get() = if (prepared) player?.currentPosition ?: 0 else 0
+    val position: Int get() = if (prepared) player?.currentPosition ?: 0 else startAt
 
     private lateinit var session: MediaSession
     private lateinit var audio: AudioManager
@@ -83,6 +87,8 @@ class PlayerService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        shuffle = prefs.getBoolean("shuffle", false)
+        repeat = prefs.getInt("repeat", Logic.REPEAT_OFF)
         audio = getSystemService(AudioManager::class.java)
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, "Đang phát nhạc", NotificationManager.IMPORTANCE_LOW),
@@ -130,18 +136,45 @@ class PlayerService : Service() {
         load()
     }
 
-    private fun load() {
+    /** Mở lại app thì nạp sẵn bài đang nghe dở, chưa phát. */
+    fun restore(list: List<Song>) {
+        if (current != null) return
+        val id = prefs.getLong("song", -1)
+        val index = list.indexOfFirst { it.id == id }
+        if (index < 0) return
+        songs = list
+        order = Logic.order(list.size, index, shuffle)
+        pos = order.indexOf(index)
+        load(autoPlay = false, from = prefs.getInt("position", 0))
+    }
+
+    private fun save() {
+        val song = current ?: return
+        prefs.edit()
+            .putLong("song", song.id)
+            .putInt("position", position)
+            .putBoolean("shuffle", shuffle)
+            .putInt("repeat", repeat)
+            .apply()
+    }
+
+    private fun load(autoPlay: Boolean = true, from: Int = 0) {
         val song = current ?: return
         player?.release()
         prepared = false
-        wantPlay = true
+        wantPlay = false
+        startAt = from
         player = MediaPlayer().apply {
             setAudioAttributes(attributes)
             setWakeMode(applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
             setOnPreparedListener {
                 prepared = true
                 errors = 0
-                if (wantPlay) play() else update()
+                if (startAt > 0) it.seekTo(startAt)
+                startAt = 0
+                if (wantPlay) it.start()
+                update()
+                save()
             }
             setOnCompletionListener { completed() }
             setOnErrorListener { _, _, _ -> failed(); true }
@@ -153,18 +186,18 @@ class PlayerService : Service() {
             failed()
             return
         }
-        ContextCompat.startForegroundService(this, Intent(this, PlayerService::class.java))
-        update()
+        if (autoPlay) play() else update()
     }
 
     /** File hỏng thì bỏ qua, nhưng không lặp mãi khi mọi file đều hỏng. */
     private fun failed() {
+        val resume = wantPlay
         prepared = false
         errors++
         val next = Logic.step(pos, order.size, 1, repeat)
         if (next != null && errors < minOf(order.size, 5)) {
             pos = next
-            load()
+            load(autoPlay = resume)
         } else {
             pause()
         }
@@ -192,7 +225,13 @@ class PlayerService : Service() {
         resumeOnFocus = false
         if (audio.requestAudioFocus(focusRequest) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return
         wantPlay = true
+        active = true
         if (prepared) player?.start()
+        try {
+            ContextCompat.startForegroundService(this, Intent(this, PlayerService::class.java))
+        } catch (e: IllegalStateException) {
+            // Đang ở nền và hệ thống không cho khởi động lại: dịch vụ vẫn phát tiếp
+        }
         update()
     }
 
@@ -200,6 +239,7 @@ class PlayerService : Service() {
         resumeOnFocus = false
         wantPlay = false
         if (prepared) player?.pause()
+        save()
         update()
     }
 
@@ -228,11 +268,13 @@ class PlayerService : Service() {
             order = Logic.order(songs.size, index, shuffle)
             pos = order.indexOf(index)
         }
+        save()
         update()
     }
 
     fun cycleRepeat() {
         repeat = (repeat + 1) % 3
+        save()
         update()
     }
 
@@ -242,6 +284,8 @@ class PlayerService : Service() {
         player = null
         prepared = false
         pos = -1
+        active = false
+        startAt = 0
         audio.abandonAudioFocusRequest(focusRequest)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -276,6 +320,7 @@ class PlayerService : Service() {
 
     private fun showNotification() {
         val song = current ?: return
+        if (!active) return
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
         )
@@ -319,6 +364,7 @@ class PlayerService : Service() {
     }
 
     override fun onDestroy() {
+        save()
         unregisterReceiver(noisy)
         player?.release()
         player = null
