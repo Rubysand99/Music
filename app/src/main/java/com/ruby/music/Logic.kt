@@ -18,6 +18,16 @@ object Logic {
             .lowercase()
             .replace('đ', 'd')
 
+    /** Thêm bài vào cuối playlist, không thêm trùng. */
+    fun add(songs: List<Long>, id: Long): List<Long> = if (id in songs) songs else songs + id
+
+    /** Hệ số thu nhỏ ảnh (lũy thừa của 2) mà cạnh vẫn không nhỏ hơn [target]. */
+    fun sampleSize(side: Int, target: Int): Int {
+        var sample = 1
+        while (side / (sample * 2) >= target) sample *= 2
+        return sample
+    }
+
     fun time(ms: Int): String {
         val s = ms.coerceAtLeast(0) / 1000
         val h = s / 3600

@@ -140,10 +140,13 @@ class PlayerService : Service() {
     fun restore(list: List<Song>) {
         if (current != null) return
         val id = prefs.getLong("song", -1)
-        val index = list.indexOfFirst { it.id == id }
+        val byId = list.associateBy { it.id }
+        val saved = prefs.getString("queue", "").orEmpty().split(',').mapNotNull { byId[it.toLongOrNull()] }
+        val queue = if (saved.any { it.id == id }) saved else list
+        val index = queue.indexOfFirst { it.id == id }
         if (index < 0) return
-        songs = list
-        order = Logic.order(list.size, index, shuffle)
+        songs = queue
+        order = Logic.order(queue.size, index, shuffle)
         pos = order.indexOf(index)
         load(autoPlay = false, from = prefs.getInt("position", 0))
     }
@@ -152,6 +155,7 @@ class PlayerService : Service() {
         val song = current ?: return
         prefs.edit()
             .putLong("song", song.id)
+            .putString("queue", songs.joinToString(",") { it.id.toString() })
             .putInt("position", position)
             .putBoolean("shuffle", shuffle)
             .putInt("repeat", repeat)
@@ -294,8 +298,13 @@ class PlayerService : Service() {
 
     private fun update() {
         val song = current ?: return
+        val art = Covers.cached(song.id, Covers.MEDIUM)
+        if (art == null) {
+            Covers.load(this, song, Covers.MEDIUM) { if (it != null && current?.id == song.id) update() }
+        }
         session.setMetadata(
             MediaMetadata.Builder()
+                .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art)
                 .putString(MediaMetadata.METADATA_KEY_TITLE, song.title)
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, song.artist)
                 .putLong(MediaMetadata.METADATA_KEY_DURATION, song.duration.toLong())
@@ -336,6 +345,7 @@ class PlayerService : Service() {
             .setContentTitle(song.title)
             .setContentText(song.artist)
             .setContentIntent(open)
+            .setLargeIcon(Covers.cached(song.id, Covers.MEDIUM))
             .setOnlyAlertOnce(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .addAction(action(android.R.drawable.ic_media_previous, "Bài trước", ACTION_PREVIOUS))

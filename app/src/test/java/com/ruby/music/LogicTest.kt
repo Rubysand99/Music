@@ -17,6 +17,17 @@ class LogicTest {
         assertEquals("1:00:01", Logic.time(3_601_000))
     }
 
+    @Test fun themVaoPlaylist() {
+        assertEquals(listOf(1L, 2L), Logic.add(listOf(1L), 2L))
+        assertEquals(listOf(1L), Logic.add(listOf(1L), 1L))
+    }
+
+    @Test fun thuNhoAnh() {
+        assertEquals(1, Logic.sampleSize(500, 320))
+        assertEquals(4, Logic.sampleSize(1400, 320))
+        assertEquals(1, Logic.sampleSize(0, 320))
+    }
+
     @Test fun chuyenBai() {
         assertEquals(1, Logic.step(0, 3, 1, Logic.REPEAT_OFF))
         assertNull(Logic.step(2, 3, 1, Logic.REPEAT_OFF))
