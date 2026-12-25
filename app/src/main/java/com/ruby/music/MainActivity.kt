@@ -636,7 +636,11 @@ class MainActivity : Activity() {
 
         val metrics = resources.displayMetrics
         val size = minOf(metrics.widthPixels * 3 / 4, metrics.heightPixels * 2 / 5)
-        disc = image(size, size)
+        disc = image(size, 0)
+        // Đĩa tròn
+        disc.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) = outline.setOval(0, 0, view.width, view.height)
+        }
         val middle = FrameLayout(this)
         middle.addView(disc, FrameLayout.LayoutParams(size, size, Gravity.CENTER))
         view.addView(middle, LinearLayout.LayoutParams(-1, 0, 1f))
