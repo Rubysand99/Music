@@ -11,8 +11,8 @@ android {
         applicationId = "com.ruby.music"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
     }
 
     // Khóa cố định để bản mới cài đè được lên bản cũ

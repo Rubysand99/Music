@@ -67,6 +67,8 @@ class PlayerService : Service() {
     private val focusRequest by lazy {
         AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
             .setAudioAttributes(attributes)
+            // Không để hệ thống tự giảm tiếng khi có thông báo. App nhận CAN_DUCK và bỏ qua.
+            .setWillPauseWhenDucked(true)
             .setOnAudioFocusChangeListener { change ->
                 when (change) {
                     AudioManager.AUDIOFOCUS_LOSS -> pause()
